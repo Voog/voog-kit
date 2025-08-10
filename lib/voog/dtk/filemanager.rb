@@ -126,10 +126,9 @@ module Voog::Dtk
         if %w(component layout).include? type
           component = type == 'component'
           name = filename.split('.').first
-          title = component ? name : name.gsub('_', ' ').capitalize
 
           layout = {
-            'title' => component ? name : title,
+            'title' => name,
             'layout_name' => name,
             'content_type' => component ? 'component' : 'page',
             'component' => component,
@@ -144,7 +143,7 @@ module Voog::Dtk
             rescue
               'text/unknown'
             end,
-            'kind' => "#{type}s",
+            'kind' => type,
             'file' => file,
             'filename' => filename
           }
@@ -724,7 +723,16 @@ module Voog::Dtk
                   end
                 end
               else
-                @notifier.warning "Layout file #{relative_filename} not found in manifest! Skipping."
+                @notifier.warning "Layout file #{relative_filename} not found in manifest! Adding and retrying."
+                added = add_to_manifest(relative_filename)
+                if added && !added.empty?
+                  @manifest = read_manifest
+                  local_layouts = @manifest.fetch('layouts', []).reject(&:nil?).map{ |l| l.fetch('file','') }
+                  layouts = layout_id_map
+                  redo
+                else
+                  @notifier.error "Failed to add #{relative_filename} to manifest."
+                end
               end
             elsif relative_filename =~ /^(asset|image|stylesheet|javascript)s\/[^\/]+\..+$/ # if other asset
               if local_assets.include? relative_filename
@@ -758,7 +766,16 @@ module Voog::Dtk
                   end
                 end
               else
-                @notifier.warning "Asset file #{relative_filename} not found in manifest! Skipping."
+                @notifier.warning "Asset file #{relative_filename} not found in manifest! Adding and retrying."
+                added = add_to_manifest(relative_filename)
+                if added && !added.empty?
+                  @manifest = read_manifest
+                  local_assets = @manifest.fetch('assets', []).reject(&:nil?).map{ |a| a.fetch('file','') }
+                  layout_assets = layout_asset_id_map
+                  redo
+                else
+                  @notifier.error "Failed to add #{relative_filename} to manifest."
+                end
               end
             elsif Dir.exist? relative_filename
               @notifier.warning "Not allowed to push subfolder #{relative_filename}!"
