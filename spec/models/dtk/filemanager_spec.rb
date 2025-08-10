@@ -476,7 +476,7 @@ describe Voog::Dtk::FileManager do
 
       it 'generates a manifest file' do
         @filemanager.generate_local_manifest
-        expect(File.exists? 'manifest.json').to eq(true)
+        expect(File.exist? 'manifest.json').to eq(true)
         @manifest = @filemanager.read_manifest
       end
 
