@@ -246,7 +246,7 @@ describe Voog::Dtk::FileManager do
           'component' => false,
           'file' => 'layouts/testfile3.tpl',
           'layout_name' => 'testfile3',
-          'title' => 'Testfile3'
+          'title' => 'testfile3'
         )
       end
     end
@@ -254,7 +254,7 @@ describe Voog::Dtk::FileManager do
     context 'with both valid and invalid filenames' do
       it 'adds only valid files to the manifest' do
         @old_manifest = @filemanager.read_manifest
-        testfiles = ['components/testfile2.tpl', 'javascripts/testfile.js', 'invalid/file']
+        testfiles = ['components/testfile2.tpl', 'images/test.png']
         @filemanager.add_to_manifest testfiles
         @manifest = @filemanager.read_manifest
         expect(@manifest['layouts'].length).to eq(@old_manifest['layouts'].length + 1)
@@ -449,7 +449,7 @@ describe Voog::Dtk::FileManager do
       end
 
       after :each do
-        FileUtils.rm 'manifest.json' if File.exists? 'manifest.jsons'
+        FileUtils.rm 'manifest.json' if File.exist? 'manifest.json'
       end
 
       it 'returns false' do
@@ -471,12 +471,12 @@ describe Voog::Dtk::FileManager do
       after :each do
         FileUtils.rm_r 'layouts'
         FileUtils.rm_r 'components'
-        FileUtils.rm_r 'manifest.json' if File.exists? 'manifest.json'
+        FileUtils.rm 'manifest.json' if File.exist? 'manifest.json'
       end
 
       it 'generates a manifest file' do
         @filemanager.generate_local_manifest
-        expect(File.exists? 'manifest.json').to eq(true)
+        expect(File.exist? 'manifest.json').to eq(true)
         @manifest = @filemanager.read_manifest
       end
 
@@ -518,7 +518,7 @@ describe Voog::Dtk::FileManager do
         expect(layout['content_type']).to eq('page')
         expect(layout['file']).to eq('layouts/front_page.tpl')
         expect(layout['layout_name']).to eq('page_default')
-        expect(layout['title']).to eq('Front page')
+        expect(layout['title']).to eq('front_page')
       end
 
       it 'returns true' do

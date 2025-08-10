@@ -10,7 +10,10 @@ module Voog::Dtk
   class FileManager
     attr_accessor :notifier
 
-    BOILERPLATE_URL = 'git@github.com:Edicy/design-boilerplate.git'
+    # Replace path separator in remote filenames so they are storable locally
+    LOCAL_FILENAME_SLASH_REPLACEMENT = '___SLASH___'
+
+    BOILERPLATE_URL = 'https://github.com/Voog/design-boilerplate.git'
 
     ASSET_FOLDER_MAP = {
         'image' => 'images',
@@ -27,6 +30,7 @@ module Voog::Dtk
       @overwrite = opts.fetch(:overwrite, false)
       @cleanup = opts.fetch(:cleanup, false)
       @notifier = Voog::Dtk::Notifier.new($stderr, @silent)
+      @cwd_prefix = opts.fetch(:cwd_prefix, nil)
     end
 
     def read_manifest
@@ -64,13 +68,13 @@ module Voog::Dtk
       case folder
       when 'images'
         # SVG files are assets, not images
-        (media_type == 'image') && (sub_type != 'svg+xml')
+        ((media_type == 'image') && (sub_type != 'svg+xml')) || filename =~ /\.(png|jpe?g|gif|webp)$/i
       when 'javascripts'
         # Allow only pure JS files
-        (media_type == 'application') && (sub_type == 'javascript')
+        ((media_type == 'application') && (sub_type == 'javascript')) || filename.downcase.end_with?('.js')
       when 'stylesheets'
         # Only pure CSS files, not SCSS/LESS etc.
-        (media_type == 'text') && (sub_type == 'css')
+        ((media_type == 'text') && (sub_type == 'css')) || filename.downcase.end_with?('.css')
       when 'layouts'
         # Allow only files with .tpl extension
         /\A[^\.]+\.tpl\z/.match(filename) && true
@@ -88,7 +92,11 @@ module Voog::Dtk
         file_path = Pathname.new file
         file_path.relative_path_from(pwd).to_s
       else
-        file
+        if @cwd_prefix && !(file.start_with?('layouts/') || file.start_with?('components/') || file.start_with?('assets/') || file.start_with?('images/') || file.start_with?('javascripts/') || file.start_with?('stylesheets/'))
+          File.join(@cwd_prefix, file)
+        else
+          file
+        end
       end
     rescue
       file
@@ -118,10 +126,9 @@ module Voog::Dtk
         if %w(component layout).include? type
           component = type == 'component'
           name = filename.split('.').first
-          title = component ? name : name.gsub('_', ' ').capitalize
 
           layout = {
-            'title' => component ? name : title,
+            'title' => name,
             'layout_name' => name,
             'content_type' => component ? 'component' : 'page',
             'component' => component,
@@ -136,7 +143,7 @@ module Voog::Dtk
             rescue
               'text/unknown'
             end,
-            'kind' => "#{type}s",
+            'kind' => type,
             'file' => file,
             'filename' => filename
           }
@@ -281,7 +288,7 @@ module Voog::Dtk
           'component' => false,
           'file' => "layouts/#{l}",
           'layout_name' => 'page_default',
-          'title' => l.split('.').first.gsub('_', ' ').capitalize
+          'title' => l.split('.').first
         }
         if @old_manifest && @old_manifest.fetch('layouts')
           old_layout = @old_manifest.fetch('layouts').select { |ol| ol.fetch('file').gsub('layouts/', '') == l }.first || {}
@@ -294,7 +301,7 @@ module Voog::Dtk
         (!File.directory?(File.join(components_dir, file)) && valid_for_folder?(file, 'components'))
       end
       components = components.map do |c|
-        name = c.split('.').first.gsub('_', ' ')
+        name = c.split('.').first
         attrs = {
           'content_type' => 'component',
           'component' => true,
@@ -310,6 +317,12 @@ module Voog::Dtk
       end
       assets = []
       asset_dirs = %w(assets images javascripts stylesheets)
+      folder_to_kind = {
+        'assets' => 'asset',
+        'images' => 'image',
+        'javascripts' => 'javascript',
+        'stylesheets' => 'stylesheet'
+      }
       asset_dirs.each do |dir|
         next unless Dir.exist? dir
         current_dir = Dir.new(dir)
@@ -322,7 +335,7 @@ module Voog::Dtk
               'text/unknown'
             end,
             'file' => "#{dir}/#{file}",
-            'kind' => dir,
+            'kind' => folder_to_kind.fetch(dir, 'asset'),
             'filename' => file
           }
           if @old_manifest && @old_manifest.fetch('assets')
@@ -405,7 +418,7 @@ module Voog::Dtk
         memo << {
           'kind' => kind,
           'filename' => a.filename,
-          'file' => "#{folder}/#{a.filename}",
+          'file' => "#{folder}/#{a.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)}",
           'content_type' => a.content_type
         }
       end
@@ -455,26 +468,27 @@ module Voog::Dtk
         Dir.mkdir(folder) unless Dir.exist?(folder)
         Dir.chdir(folder)
 
-        overwritten = File.exist? asset.filename
+        local_filename = asset.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)
+        overwritten = File.exist? local_filename
 
         if @verbose
           @notifier.newline
           if overwritten
-            @notifier.warning "  + #{folder}/#{asset.filename}"
+            @notifier.warning "  + #{folder}/#{local_filename}"
           else
-            @notifier.success "  + #{folder}/#{asset.filename}"
+            @notifier.success "  + #{folder}/#{local_filename}"
           end
         else
           @notifier.success '.'
         end
 
-        if %w(stylesheet javascript).include? asset.asset_type
-          open(asset.filename, 'wb') { |file| file.write(asset.data) }
+        if %w(stylesheet javascript).include?(asset.asset_type.to_s) && asset.respond_to?(:data) && asset.data
+          open(local_filename, 'wb') { |file| file.write(asset.data) }
         else
           url = URI(asset.public_url)
           Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
-            resp = http.get(url.path)
-            open(asset.filename, 'wb') { |file| file.write(resp.body) }
+            resp = http.get(url.request_uri)
+            open(local_filename, 'wb') { |file| file.write(resp.body) }
           end
         end
         Dir.chdir('..')
@@ -592,7 +606,7 @@ module Voog::Dtk
     end
 
     def clone_design(url = BOILERPLATE_URL, dst = 'tmp')
-      # Allow only design repositories from Edicy/Voog for now
+      # Allow only design repositories from Voog (legacy Edicy also supported)
       pattern = /\Ahttps?:\/\/github.com\/(?:Voog|Edicy)\/design-(\w+)\.git\z/ # HTTPS clone URL
       pattern2 = /\Agit@github.com:(?:Voog|Edicy)\/design-(\w+)\.git\z/ # SSH clone URL
 
@@ -659,7 +673,7 @@ module Voog::Dtk
     def layout_asset_id_map(assets=nil)
       assets ||= get_layout_assets
       assets.inject(Hash.new) do |memo, a|
-        filename = "#{ASSET_FOLDER_MAP.fetch(a.asset_type, 'assets')}/#{a.filename}"
+        filename = "#{ASSET_FOLDER_MAP.fetch(a.asset_type, 'assets')}/#{a.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)}"
         memo[filename] = a.id
         memo
       end
@@ -713,7 +727,16 @@ module Voog::Dtk
                   end
                 end
               else
-                @notifier.warning "Layout file #{relative_filename} not found in manifest! Skipping."
+                @notifier.warning "Layout file #{relative_filename} not found in manifest! Adding and retrying."
+                added = add_to_manifest(relative_filename)
+                if added && !added.empty?
+                  @manifest = read_manifest
+                  local_layouts = @manifest.fetch('layouts', []).reject(&:nil?).map{ |l| l.fetch('file','') }
+                  layouts = layout_id_map
+                  redo
+                else
+                  @notifier.error "Failed to add #{relative_filename} to manifest."
+                end
               end
             elsif relative_filename =~ /^(asset|image|stylesheet|javascript)s\/[^\/]+\..+$/ # if other asset
               if local_assets.include? relative_filename
@@ -747,7 +770,16 @@ module Voog::Dtk
                   end
                 end
               else
-                @notifier.warning "Asset file #{relative_filename} not found in manifest! Skipping."
+                @notifier.warning "Asset file #{relative_filename} not found in manifest! Adding and retrying."
+                added = add_to_manifest(relative_filename)
+                if added && !added.empty?
+                  @manifest = read_manifest
+                  local_assets = @manifest.fetch('assets', []).reject(&:nil?).map{ |a| a.fetch('file','') }
+                  layout_assets = layout_asset_id_map
+                  redo
+                else
+                  @notifier.error "Failed to add #{relative_filename} to manifest."
+                end
               end
             elsif Dir.exist? relative_filename
               @notifier.warning "Not allowed to push subfolder #{relative_filename}!"
@@ -762,6 +794,21 @@ module Voog::Dtk
         end
       end
       @notifier.newline
+      # Auto-create 404 layout if missing and a local file exists for it
+      begin
+        manifest = read_manifest
+        error404_entry = manifest.fetch('layouts', []).find { |l| l.fetch('layout_name', '') == 'error_404' }
+        if error404_entry && !layouts.key?(error404_entry['file'])
+          @notifier.info "Ensuring error_404 layout exists remotely..."
+          if create_remote_layout(error404_entry['file'])
+            @notifier.success 'OK!'
+          else
+            @notifier.error 'Failed to create error_404 layout.'
+          end
+        end
+      rescue => e
+        @notifier.warning "Skipped error_404 auto-create: #{e}"
+      end
     end
 
     def is_editable?(file)
@@ -804,9 +851,15 @@ module Voog::Dtk
         name = file.split('/').last.split('.').first
         component = (file.split('/').first =~ /^layouts$/).nil?
         body = File.read(file, encoding: 'UTF-8')
+        # Infer content_type for special cases
+        inferred_content_type = case name
+        when 'error_404' then 'error_404'
+        when 'error_401' then 'error_401'
+        else 'page'
+        end
         data = {
-          title: component ? name : name.capitalize,
-          content_type: 'page',
+          title: name,
+          content_type: inferred_content_type,
           component: component,
           body: body
         }
@@ -816,8 +869,12 @@ module Voog::Dtk
     end
 
     def create_remote_file(file)
+      local_basename = file.split('/').last
+      # Reverse local filename mapping back to remote filename
+      remote_filename = local_basename.gsub(LOCAL_FILENAME_SLASH_REPLACEMENT, '/') if defined?(LOCAL_FILENAME_SLASH_REPLACEMENT)
+      remote_filename ||= local_basename
       data = {
-        filename: file.split('/').last,
+        filename: remote_filename,
         content_type: content_type_for(file)
       }
 
