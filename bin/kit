@@ -38,6 +38,18 @@ switch *overwrite_args
 
 version Voog::Dtk::VERSION
 
+# Attempt to disable colors when not a TTY
+pre do |global, command, options, args|
+  if !$stdout.tty? || ENV['KIT_NO_COLOR'] == '1'
+    String.class_eval do
+      %i(black light_black red light_red green light_green yellow light_yellow blue light_blue magenta light_magenta cyan light_cyan white light_white).each do |m|
+        define_method(m) { self }
+      end
+    end
+  end
+  true
+end
+
 desc 'Initializes the local folder structure and files for a site'
 long_desc "The init command takes a hostname and an api token
           as arguments, fetches the structure of the site and
@@ -252,6 +264,8 @@ command :watch do |c|
 end
 
 pre do |global, command, options, args|
+  # Capture original working directory before changing directories
+  @original_pwd ||= Dir.pwd
   @config_block = global.fetch(:site, nil) || options.fetch(:site, nil)
   @debug = global.fetch(:debug, false) || options.fetch(:debug, false)
 
@@ -292,7 +306,27 @@ pre do |global, command, options, args|
     }.tap { |h| h[:protocol] = protocol unless protocol.empty? })
   end
 
+  # Walk up to find project root containing manifest.json or .voog
+  project_root = nil
+  begin
+    until File.exist?(File.join(Dir.pwd, 'manifest.json')) || File.exist?(File.join(Dir.pwd, '.voog')) || File.expand_path(Dir.pwd) == '/'
+      Dir.chdir('..')
+    end
+    project_root = Dir.pwd
+  rescue
+  end
+
   @config = Voog::Dtk.read_config @config_block
+
+  # Compute cwd prefix for subfolder operation support
+  begin
+    if project_root && @original_pwd && File.expand_path(@original_pwd) != File.expand_path(project_root)
+      rel = Pathname.new(@original_pwd).relative_path_from(Pathname.new(project_root)).to_s
+      @cwd_prefix = rel unless rel == '.'
+    end
+  rescue
+    @cwd_prefix = nil
+  end
 
   if Voog::Dtk::config_exists? || Voog::Dtk::global_config_exists?
     unless [:new, :empty, :check].include? command.name
@@ -315,7 +349,8 @@ pre do |global, command, options, args|
     silent: silent,
     verbose: verbose,
     overwrite: overwrite,
-    protocol: protocol
+    protocol: protocol,
+    cwd_prefix: @cwd_prefix
   })
 end
 
