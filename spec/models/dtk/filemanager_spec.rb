@@ -449,7 +449,7 @@ describe Voog::Dtk::FileManager do
       end
 
       after :each do
-        FileUtils.rm 'manifest.json' if File.exists? 'manifest.jsons'
+        FileUtils.rm 'manifest.json' if File.exist? 'manifest.json'
       end
 
       it 'returns false' do
@@ -471,7 +471,7 @@ describe Voog::Dtk::FileManager do
       after :each do
         FileUtils.rm_r 'layouts'
         FileUtils.rm_r 'components'
-        FileUtils.rm_r 'manifest.json' if File.exists? 'manifest.json'
+        FileUtils.rm 'manifest.json' if File.exist? 'manifest.json'
       end
 
       it 'generates a manifest file' do
