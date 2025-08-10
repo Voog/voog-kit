@@ -254,7 +254,7 @@ describe Voog::Dtk::FileManager do
     context 'with both valid and invalid filenames' do
       it 'adds only valid files to the manifest' do
         @old_manifest = @filemanager.read_manifest
-        testfiles = ['components/testfile2.tpl', 'javascripts/testfile.js']
+        testfiles = ['components/testfile2.tpl', 'images/test.png']
         @filemanager.add_to_manifest testfiles
         @manifest = @filemanager.read_manifest
         expect(@manifest['layouts'].length).to eq(@old_manifest['layouts'].length + 1)
