@@ -86,7 +86,7 @@ command :init do |c|
   c.desc 'Initializes the local project folder with boilerplate files and folders'
   c.command :new do |n|
     n.action do |global_options, options, args|
-      if args.size
+      if args.size > 0 && args.first && !args.first.to_s.strip.empty?
         @filemanager.clone_design args.first
       else
         @filemanager.clone_design
@@ -228,10 +228,9 @@ command :update_check do |c|
     require 'rubygems'
     begin
       current = Gem.loaded_specs['voog-kit']&.version
-      fetcher = Gem::SpecFetcher.fetcher
       dependency = Gem::Dependency.new('voog-kit', '>= 0')
-      specs_tuples = fetcher.spec_for_dependency(dependency)
-      versions = specs_tuples.flatten.select { |s| s.respond_to?(:version) }.map(&:version).uniq.sort
+      specs_and_sources, _ = Gem::SpecFetcher.fetcher.spec_for_dependency(dependency)
+      versions = specs_and_sources.map { |spec,_| spec.version }.uniq.sort
       latest = versions.last
       puts "voog-kit current: #{current}, latest: #{latest}"
     rescue => e

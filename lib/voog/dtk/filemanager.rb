@@ -790,6 +790,21 @@ module Voog::Dtk
         end
       end
       @notifier.newline
+      # Auto-create 404 layout if missing and a local file exists for it
+      begin
+        manifest = read_manifest
+        error404_entry = manifest.fetch('layouts', []).find { |l| l.fetch('layout_name', '') == 'error_404' }
+        if error404_entry && !layouts.key?(error404_entry['file'])
+          @notifier.info "Ensuring error_404 layout exists remotely..."
+          if create_remote_layout(error404_entry['file'])
+            @notifier.success 'OK!'
+          else
+            @notifier.error 'Failed to create error_404 layout.'
+          end
+        end
+      rescue => e
+        @notifier.warning "Skipped error_404 auto-create: #{e}"
+      end
     end
 
     def is_editable?(file)
