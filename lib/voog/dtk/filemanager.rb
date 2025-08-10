@@ -68,13 +68,13 @@ module Voog::Dtk
       case folder
       when 'images'
         # SVG files are assets, not images
-        (media_type == 'image') && (sub_type != 'svg+xml')
+        ((media_type == 'image') && (sub_type != 'svg+xml')) || filename =~ /\.(png|jpe?g|gif|webp)$/i
       when 'javascripts'
         # Allow only pure JS files
-        (media_type == 'application') && (sub_type == 'javascript')
+        ((media_type == 'application') && (sub_type == 'javascript')) || filename.downcase.end_with?('.js')
       when 'stylesheets'
         # Only pure CSS files, not SCSS/LESS etc.
-        (media_type == 'text') && (sub_type == 'css')
+        ((media_type == 'text') && (sub_type == 'css')) || filename.downcase.end_with?('.css')
       when 'layouts'
         # Allow only files with .tpl extension
         /\A[^\.]+\.tpl\z/.match(filename) && true
@@ -482,10 +482,14 @@ module Voog::Dtk
           @notifier.success '.'
         end
 
-        url = URI(asset.public_url)
-        Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
-          resp = http.get(url.request_uri)
-          open(local_filename, 'wb') { |file| file.write(resp.body) }
+        if %w(stylesheet javascript).include?(asset.asset_type.to_s) && asset.respond_to?(:data) && asset.data
+          open(local_filename, 'wb') { |file| file.write(asset.data) }
+        else
+          url = URI(asset.public_url)
+          Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
+            resp = http.get(url.request_uri)
+            open(local_filename, 'wb') { |file| file.write(resp.body) }
+          end
         end
         Dir.chdir('..')
       else
