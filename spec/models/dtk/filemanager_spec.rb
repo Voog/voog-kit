@@ -246,7 +246,7 @@ describe Voog::Dtk::FileManager do
           'component' => false,
           'file' => 'layouts/testfile3.tpl',
           'layout_name' => 'testfile3',
-          'title' => 'Testfile3'
+          'title' => 'testfile3'
         )
       end
     end
