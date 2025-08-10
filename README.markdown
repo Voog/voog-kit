@@ -14,7 +14,7 @@ $ gem install voog-kit
 ```
 
 This installs the main tool, `kit`, which is added to your system's $PATH, which
-means it can be run from anywhere in your system.
+means it can be run from anywhere in your system. Requires Ruby 3.x.
 
 
 ### API token
@@ -32,7 +32,7 @@ at `mysite.voog.com`. This is essentially all you need to get started.
 
 ### Downloading the layout
 
-`kit pull -h mysite.voog.com -t 0809d0c93c53438d435b2073d2cf2d22` 
+`kit pull -h https://mysite.voog.com -t 0809d0c93c53438d435b2073d2cf2d22` 
 
 This downloads the layout files from *mysite.voog.com* using the API token 
 *0809d0c93c53438d435b2073d2cf2d22*. This creates the necessary folders to hold the 
@@ -60,6 +60,7 @@ every time:
   host=mysite.voog.com
   api_token=0809d0c93c53438d435b2073d2cf2d22
   overwrite=false
+  protocol=https
 ```
 
 The site name inside the square brackets, [mysite.voog.com] is set as a default.
@@ -173,6 +174,7 @@ a file changes. This is most useful for styling your site as all style changes a
 the browser.
 
 `watch` also looks for newly created files and file removals, updates the manifest accordingly and triggers `kit push`. 
+Works from subfolders; the tool detects project root by walking up to nearest `.voog` or `manifest.json`.
 
 You can stop the watch command by pressing Ctrl+D or typing "exit" or "q".
 
@@ -191,6 +193,11 @@ $ cd voog-api
 $ bundle install
 $ rake install
 ```
+
+### Utilities
+
+- `kit update_check` — shows locally installed vs latest gem version.
+
 
 ## Contributing
 
