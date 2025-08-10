@@ -222,6 +222,24 @@ command :manifest do |c|
   end
 end
 
+desc 'Check for voog-kit gem updates'
+command :update_check do |c|
+  c.action do |global_options, options, args|
+    require 'rubygems'
+    begin
+      current = Gem.loaded_specs['voog-kit']&.version
+      fetcher = Gem::SpecFetcher.fetcher
+      dependency = Gem::Dependency.new('voog-kit', '>= 0')
+      specs_tuples = fetcher.spec_for_dependency(dependency)
+      versions = specs_tuples.flatten.select { |s| s.respond_to?(:version) }.map(&:version).uniq.sort
+      latest = versions.last
+      puts "voog-kit current: #{current}, latest: #{latest}"
+    rescue => e
+      puts "Unable to check updates: #{e}"
+    end
+  end
+end
+
 desc "Displays a list of all known sites that are defined in .voog files"
 long_desc "The 'sites' command displays a list of all sites that are defined in
           .voog files, either in the local project folder, or in the user's hostname

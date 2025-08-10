@@ -850,8 +850,12 @@ module Voog::Dtk
     end
 
     def create_remote_file(file)
+      local_basename = file.split('/').last
+      # Reverse local filename mapping back to remote filename
+      remote_filename = local_basename.gsub(LOCAL_FILENAME_SLASH_REPLACEMENT, '/') if defined?(LOCAL_FILENAME_SLASH_REPLACEMENT)
+      remote_filename ||= local_basename
       data = {
-        filename: file.split('/').last,
+        filename: remote_filename,
         content_type: content_type_for(file)
       }
 
