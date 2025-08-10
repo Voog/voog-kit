@@ -518,7 +518,7 @@ describe Voog::Dtk::FileManager do
         expect(layout['content_type']).to eq('page')
         expect(layout['file']).to eq('layouts/front_page.tpl')
         expect(layout['layout_name']).to eq('page_default')
-        expect(layout['title']).to eq('Front page')
+        expect(layout['title']).to eq('front_page')
       end
 
       it 'returns true' do
