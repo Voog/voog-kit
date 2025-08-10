@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Build gem
+        run: |
+          gem build voog-kit.gemspec
+      - name: Smoke test CLI
+        run: |
+          gem install ./voog-kit-*.gem
+          kit --version
+          kit help | head -n 40
+
