@@ -178,6 +178,8 @@ the browser.
 `watch` also looks for newly created files and file removals, updates the manifest accordingly and triggers `kit push`.
 Works from subfolders; the tool detects project root by walking up to nearest `.voog` or `manifest.json`.
 
+Note: On Windows, file watching may fall back to polling if native adapters aren’t available; behavior is the same but may use a bit more CPU. If you encounter issues, install `rb-inotify`/`rb-fsevent` equivalents where supported or use `kit push` manually.
+
 You can stop the watch command by pressing Ctrl+D or typing "exit" or "q".
 
 ### help
