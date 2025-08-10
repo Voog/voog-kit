@@ -10,6 +10,9 @@ module Voog::Dtk
   class FileManager
     attr_accessor :notifier
 
+    # Replace path separator in remote filenames so they are storable locally
+    LOCAL_FILENAME_SLASH_REPLACEMENT = '___SLASH___'
+
     BOILERPLATE_URL = 'https://github.com/Voog/design-boilerplate.git'
 
     ASSET_FOLDER_MAP = {
@@ -416,7 +419,7 @@ module Voog::Dtk
         memo << {
           'kind' => kind,
           'filename' => a.filename,
-          'file' => "#{folder}/#{a.filename}",
+          'file' => "#{folder}/#{a.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)}",
           'content_type' => a.content_type
         }
       end
@@ -466,14 +469,15 @@ module Voog::Dtk
         Dir.mkdir(folder) unless Dir.exist?(folder)
         Dir.chdir(folder)
 
-        overwritten = File.exist? asset.filename
+        local_filename = asset.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)
+        overwritten = File.exist? local_filename
 
         if @verbose
           @notifier.newline
           if overwritten
-            @notifier.warning "  + #{folder}/#{asset.filename}"
+            @notifier.warning "  + #{folder}/#{local_filename}"
           else
-            @notifier.success "  + #{folder}/#{asset.filename}"
+            @notifier.success "  + #{folder}/#{local_filename}"
           end
         else
           @notifier.success '.'
@@ -482,7 +486,7 @@ module Voog::Dtk
         url = URI(asset.public_url)
         Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
           resp = http.get(url.request_uri)
-          open(asset.filename, 'wb') { |file| file.write(resp.body) }
+          open(local_filename, 'wb') { |file| file.write(resp.body) }
         end
         Dir.chdir('..')
       else
@@ -666,7 +670,7 @@ module Voog::Dtk
     def layout_asset_id_map(assets=nil)
       assets ||= get_layout_assets
       assets.inject(Hash.new) do |memo, a|
-        filename = "#{ASSET_FOLDER_MAP.fetch(a.asset_type, 'assets')}/#{a.filename}"
+        filename = "#{ASSET_FOLDER_MAP.fetch(a.asset_type, 'assets')}/#{a.filename.gsub('/', LOCAL_FILENAME_SLASH_REPLACEMENT)}"
         memo[filename] = a.id
         memo
       end
@@ -811,9 +815,15 @@ module Voog::Dtk
         name = file.split('/').last.split('.').first
         component = (file.split('/').first =~ /^layouts$/).nil?
         body = File.read(file, encoding: 'UTF-8')
+        # Infer content_type for special cases
+        inferred_content_type = case name
+        when 'error_404' then 'error_404'
+        when 'error_401' then 'error_401'
+        else 'page'
+        end
         data = {
-          title: component ? name : name.capitalize,
-          content_type: 'page',
+          title: name,
+          content_type: inferred_content_type,
           component: component,
           body: body
         }
