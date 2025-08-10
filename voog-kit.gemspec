@@ -19,21 +19,20 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
   spec.bindir        = 'bin'
 
-  spec.required_ruby_version = '>= 2.0.0'
+  spec.required_ruby_version = '>= 3.0'
 
-  spec.add_development_dependency 'bundler', '~> 1.3'
+  spec.add_development_dependency 'bundler', '>= 2.4', '< 3.0'
   spec.add_development_dependency 'rake'
   spec.add_development_dependency 'rspec'
   spec.add_development_dependency 'guard-rspec'
+  spec.add_development_dependency 'pry'
 
-  spec.add_runtime_dependency 'rb-fsevent', '0.9.8'
-  spec.add_runtime_dependency 'gli', '2.10.0'
-  spec.add_runtime_dependency 'pry'
-  spec.add_runtime_dependency 'listen', '~> 3.0'
+  spec.add_runtime_dependency 'rb-fsevent', '>= 0.11', '< 1.0'
+  spec.add_runtime_dependency 'gli', '>= 2.20', '< 3.0'
+  spec.add_runtime_dependency 'listen', '>= 3.7', '< 4.0'
   spec.add_runtime_dependency 'git'
   spec.add_runtime_dependency 'parseconfig'
   spec.add_runtime_dependency 'voog_api', '>= 0.0.11', '< 0.1'
   spec.add_runtime_dependency 'colorize'
-  spec.add_runtime_dependency 'mime-types', '>= 1.25.1', '< 3.0'
-  spec.add_runtime_dependency 'rb-readline'
+  spec.add_runtime_dependency 'mime-types', '>= 3.0'
 end
