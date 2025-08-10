@@ -606,7 +606,7 @@ module Voog::Dtk
     end
 
     def clone_design(url = BOILERPLATE_URL, dst = 'tmp')
-      # Allow only design repositories from Edicy/Voog for now
+      # Allow only design repositories from Voog (legacy Edicy also supported)
       pattern = /\Ahttps?:\/\/github.com\/(?:Voog|Edicy)\/design-(\w+)\.git\z/ # HTTPS clone URL
       pattern2 = /\Agit@github.com:(?:Voog|Edicy)\/design-(\w+)\.git\z/ # SSH clone URL
 

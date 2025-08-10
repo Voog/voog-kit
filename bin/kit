@@ -58,7 +58,7 @@ long_desc "The init command takes a hostname and an api token
           If the hostname and/or api-token aren't provided via command-line
           arguments, the tool looks for a .voog file in the current working
           directory that has those. See the readme for more information
-          (http://github.com/Edicy/voog-kit)"
+          (http://github.com/Voog/voog-kit)"
 command :init do |c|
   c.switch *debug_args
   c.switch *verbose_args
