@@ -10,7 +10,7 @@ module Voog::Dtk
   class FileManager
     attr_accessor :notifier
 
-    BOILERPLATE_URL = 'git@github.com:Edicy/design-boilerplate.git'
+    BOILERPLATE_URL = 'https://github.com/Voog/design-boilerplate.git'
 
     ASSET_FOLDER_MAP = {
         'image' => 'images',
@@ -27,6 +27,7 @@ module Voog::Dtk
       @overwrite = opts.fetch(:overwrite, false)
       @cleanup = opts.fetch(:cleanup, false)
       @notifier = Voog::Dtk::Notifier.new($stderr, @silent)
+      @cwd_prefix = opts.fetch(:cwd_prefix, nil)
     end
 
     def read_manifest
@@ -88,7 +89,11 @@ module Voog::Dtk
         file_path = Pathname.new file
         file_path.relative_path_from(pwd).to_s
       else
-        file
+        if @cwd_prefix && !(file.start_with?('layouts/') || file.start_with?('components/') || file.start_with?('assets/') || file.start_with?('images/') || file.start_with?('javascripts/') || file.start_with?('stylesheets/'))
+          File.join(@cwd_prefix, file)
+        else
+          file
+        end
       end
     rescue
       file
@@ -281,7 +286,7 @@ module Voog::Dtk
           'component' => false,
           'file' => "layouts/#{l}",
           'layout_name' => 'page_default',
-          'title' => l.split('.').first.gsub('_', ' ').capitalize
+          'title' => l.split('.').first
         }
         if @old_manifest && @old_manifest.fetch('layouts')
           old_layout = @old_manifest.fetch('layouts').select { |ol| ol.fetch('file').gsub('layouts/', '') == l }.first || {}
@@ -294,7 +299,7 @@ module Voog::Dtk
         (!File.directory?(File.join(components_dir, file)) && valid_for_folder?(file, 'components'))
       end
       components = components.map do |c|
-        name = c.split('.').first.gsub('_', ' ')
+        name = c.split('.').first
         attrs = {
           'content_type' => 'component',
           'component' => true,
@@ -310,6 +315,12 @@ module Voog::Dtk
       end
       assets = []
       asset_dirs = %w(assets images javascripts stylesheets)
+      folder_to_kind = {
+        'assets' => 'asset',
+        'images' => 'image',
+        'javascripts' => 'javascript',
+        'stylesheets' => 'stylesheet'
+      }
       asset_dirs.each do |dir|
         next unless Dir.exist? dir
         current_dir = Dir.new(dir)
@@ -322,7 +333,7 @@ module Voog::Dtk
               'text/unknown'
             end,
             'file' => "#{dir}/#{file}",
-            'kind' => dir,
+            'kind' => folder_to_kind.fetch(dir, 'asset'),
             'filename' => file
           }
           if @old_manifest && @old_manifest.fetch('assets')
@@ -468,14 +479,10 @@ module Voog::Dtk
           @notifier.success '.'
         end
 
-        if %w(stylesheet javascript).include? asset.asset_type
-          open(asset.filename, 'wb') { |file| file.write(asset.data) }
-        else
-          url = URI(asset.public_url)
-          Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
-            resp = http.get(url.path)
-            open(asset.filename, 'wb') { |file| file.write(resp.body) }
-          end
+        url = URI(asset.public_url)
+        Net::HTTP.start(url.hostname, url.port, use_ssl: (url.scheme == 'https')) do |http|
+          resp = http.get(url.request_uri)
+          open(asset.filename, 'wb') { |file| file.write(resp.body) }
         end
         Dir.chdir('..')
       else
