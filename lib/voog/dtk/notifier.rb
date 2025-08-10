@@ -12,7 +12,7 @@ module Voog::Dtk
     end
 
     def info(message)
-      @output.print(message.white + ' ') unless @silent
+      @output.print(message + ' ') unless @silent
     end
 
     def success(message)
